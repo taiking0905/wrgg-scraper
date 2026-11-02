@@ -87,7 +87,9 @@ DATA_DIR=./data
 
 `config.py` では `DATA_DIR` が未設定時に `../data` を使うようになっています。
 
-### 実行
+### ローカルで実行
+
+各コマンドは、リポジトリのルートディレクトリで実行してください。
 
 ```bash
 python main.py champion
@@ -100,6 +102,24 @@ python main.py ai
 - `ai`: 差分データから Gemini による分析結果を生成
 
 `main.py` の中では、各実行前後に `sync_from_r2()` / `sync_to_r2()` を呼んで、Cloudflare R2 と同期しています。
+
+### Docker Compose で実行
+
+Docker Desktop など、Docker Compose が使える環境が必要です。イメージをビルドします。
+
+```bash
+docker compose build
+```
+
+実行する処理を指定して起動します。
+
+```bash
+docker compose run --rm scraper champion
+docker compose run --rm scraper patch
+docker compose run --rm scraper ai
+```
+
+Compose の `scraper` サービスは1回の処理を実行する設定です。`docker compose up` ではなく、上記のように `run` とモード名を指定してください。`.env` はCompose実行時に自動で読み込まれます。
 
 ---
 

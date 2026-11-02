@@ -1,0 +1,16 @@
+options:
+  logging: CLOUD_LOGGING_ONLY
+
+steps:
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - build
+      - --no-cache
+      - -t
+      - europe-west1-docker.pkg.dev/wrgg-scraper/cloud-run-source-deploy/wrgg-scraper/wrgg-scraper:$COMMIT_SHA
+      - .
+      - -f
+      - Dockerfile
+
+images:
+  - europe-west1-docker.pkg.dev/wrgg-scraper/cloud-run-source-deploy/wrgg-scraper/wrgg-scraper:$COMMIT_SHA
