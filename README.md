@@ -183,3 +183,10 @@ Compose の `scraper` サービスは1回の処理を実行する設定です。
 - 読み取り先のデータソースは Wild Rift 公式・中国サーバー向けの公開データ・ゲーム統計ページが中心です。
 - Cloudflare R2 の接続情報が必要です。
 - Gemini API キーが必要です。
+
+```
+read -s -p "R2_BUCKET: " SECRET_VALUE
+echo
+printf '%s' "$SECRET_VALUE" | gcloud secrets versions add R2_BUCKET --data-file=-
+unset SECRET_VALUE
+```

@@ -1,5 +1,4 @@
 import requests
-import json
 import os
 from datetime import datetime
 from delete_champion_data import delete_champion_data

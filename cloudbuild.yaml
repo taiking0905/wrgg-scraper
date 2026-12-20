@@ -2,6 +2,7 @@ options:
   logging: CLOUD_LOGGING_ONLY
 
 steps:
+  # Dockerイメージをビルド
   - name: 'gcr.io/cloud-builders/docker'
     args:
       - build
@@ -11,6 +12,19 @@ steps:
       - .
       - -f
       - Dockerfile
+
+  # Cloud Runへデプロイ
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk:slim'
+    entrypoint: gcloud
+    args:
+      - run
+      - services
+      - update
+      - wrgg-scraper
+      - --platform=managed
+      - --image=europe-west1-docker.pkg.dev/wrgg-scraper/cloud-run-source-deploy/wrgg-scraper/wrgg-scraper:$COMMIT_SHA
+      - --region=europe-west1
+      - --quiet
 
 images:
   - europe-west1-docker.pkg.dev/wrgg-scraper/cloud-run-source-deploy/wrgg-scraper/wrgg-scraper:$COMMIT_SHA
