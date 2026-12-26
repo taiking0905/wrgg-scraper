@@ -18,13 +18,11 @@ from config import DATA_DIR
 
 ローカル環境では `python main.py champion` で正常に動作するが、Cloud Run環境では子プロセス起動時のPythonモジュール検索パスが異なる可能性がある。
 
-## 現状
+## 原因と対応
 
 - R2からのデータダウンロードは成功。
 - `main.py` の起動は成功。
-- `champion_scraper.py` の実行時にインポートエラーが発生。
-- 根本原因は未確定。Cloud RunのPython検索パスやDockerイメージ内のファイル配置を確認する必要がある。
+- `python scraper/champion_scraper.py` の実行時は、スクリプトのある `scraper/` が Python のモジュール検索パスの先頭になる。
+- そのため、プロジェクトルートの `config.py` が検索パスに含まれず、`from config import DATA_DIR` が失敗する。
 
-## 対応方針
-
-Cloud Run環境でプロジェクト直下をPythonのモジュール検索パスに含める方法を確認する。
+Dockerfileで `PYTHONPATH=/app` を設定し、コンテナ内の子プロセスからもプロジェクトルートを検索できるようにする。
