@@ -9,11 +9,11 @@ from config import DATA_DIR
 load_dotenv()
 api_key = os.getenv('GEMINI_API')
 
-DIFF_PATH = os.path.join(DATA_DIR, 'diff_input.json')
+DIFF_PATH = os.path.join(DATA_DIR, 'AI', 'diff_input.json')
 OUTPUT_CSV = os.path.join(DATA_DIR, 'output_ai.csv')
 OUTPUT_JSON = os.path.join(DATA_DIR, 'output_ai.json')
 
-CHAMPION_PATH= os.path.join(DATA_DIR, '..', 'champions.json')
+CHAMPION_PATH = os.path.join(DATA_DIR, 'champions.json')
 
 MAX_RETRY = 5
 retry_count = 0
