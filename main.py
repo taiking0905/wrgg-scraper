@@ -1,12 +1,18 @@
 # main.py
 
 import sys
+import time
 import subprocess
 from r2 import sync_from_r2, sync_to_r2
 
 def run(cmd):
-    print(f"[RUN] {cmd}")
+    print(f"[RUN] Start: {cmd}")
+    started = time.monotonic()
+
     subprocess.run(cmd, shell=True, check=True)
+
+    elapsed = time.monotonic() - started
+    print(f"[RUN] Complete elapsed={elapsed:.2f}s: {cmd}")
 
 
 def champion():

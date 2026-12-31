@@ -1,11 +1,26 @@
 import os
+import time
+import hashlib
 import boto3
+from concurrent.futures import ThreadPoolExecutor
 from dotenv import load_dotenv
 from config import DATA_DIR
 
 load_dotenv()
 
 BUCKET = os.getenv("R2_BUCKET")
+R2_BASELINE_HASHES = {}
+
+
+def file_sha256(path):
+    digest = hashlib.sha256()
+
+    with open(path, "rb") as file:
+        for chunk in iter(lambda: file.read(1024 * 1024), b""):
+            digest.update(chunk)
+
+    return digest.hexdigest()
+
 
 R2_SCOPES = {
     "champion": {
@@ -46,7 +61,6 @@ R2_SCOPES = {
     "ai": {
         "download": (
             "data/champions.json",
-            "data/champion_data/",
             "data/AI/diff_input.json",
         ),
         "upload": (
@@ -70,6 +84,8 @@ def sync_from_r2(mode=None):
     指定モードに必要なR2(data/)データだけをDATA_DIRへダウンロードする。
     """
     print("[R2] Download Start")
+    download_started = time.monotonic()
+    R2_BASELINE_HASHES.clear()
 
     os.makedirs(DATA_DIR, exist_ok=True)
 
@@ -88,22 +104,35 @@ def sync_from_r2(mode=None):
         for obj in response.get("Contents", []):
             key = obj["Key"]
 
-            if key.endswith("/") or key in downloaded_keys:
+            if key.endswith("/"):
                 continue
 
-            relative_key = key.removeprefix("data/")
-            local_path = os.path.join(DATA_DIR, *relative_key.split("/"))
-
-            os.makedirs(os.path.dirname(local_path), exist_ok=True)
-
-            print(f"[DOWNLOAD] {key}")
-            s3.download_file(BUCKET, key, local_path)
             downloaded_keys.add(key)
+
+    download_tasks = []
+
+    for key in downloaded_keys:
+        relative_key = key.removeprefix("data/")
+        local_path = os.path.join(DATA_DIR, *relative_key.split("/"))
+        os.makedirs(os.path.dirname(local_path), exist_ok=True)
+        download_tasks.append((key, local_path))
+
+    def download_file(task):
+        key, local_path = task
+        s3.download_file(BUCKET, key, local_path)
+
+        relative_path = os.path.relpath(local_path, DATA_DIR).replace("\\", "/")
+        R2_BASELINE_HASHES[relative_path] = file_sha256(local_path)
+
+    if download_tasks:
+        with ThreadPoolExecutor(max_workers=8) as executor:
+            list(executor.map(download_file, download_tasks))
 
     if not downloaded_keys:
         print("[R2] 対象データがありません")
 
-    print("[R2] Download Complete")
+    elapsed = time.monotonic() - download_started
+    print(f"[R2] Download Complete count={len(downloaded_keys)} elapsed={elapsed:.2f}s")
 
 
 def sync_to_r2(mode=None):
@@ -111,6 +140,7 @@ def sync_to_r2(mode=None):
     指定モードで更新したDATA_DIRのデータだけをR2(data/)へアップロードする。
     """
     print("[R2] Upload Start")
+    upload_started = time.monotonic()
 
     if mode is not None:
         if mode not in R2_SCOPES:
@@ -120,6 +150,7 @@ def sync_to_r2(mode=None):
         targets = (None,)
 
     uploaded_files = set()
+    upload_tasks = []
 
     for target in targets:
         if target is None:
@@ -145,9 +176,22 @@ def sync_to_r2(mode=None):
                 if relative_path in uploaded_files:
                     continue
 
-                key = f"data/{relative_path}"
-                print(f"[UPLOAD] {key}")
-                s3.upload_file(local_path, BUCKET, key)
+                current_hash = file_sha256(local_path)
+                baseline_hash = R2_BASELINE_HASHES.get(relative_path)
+
+                if baseline_hash is not None and current_hash == baseline_hash:
+                    continue
+
+                upload_tasks.append((local_path, f"data/{relative_path}"))
                 uploaded_files.add(relative_path)
 
-    print("[R2] Upload Complete")
+    def upload_file(task):
+        local_path, key = task
+        s3.upload_file(local_path, BUCKET, key)
+
+    if upload_tasks:
+        with ThreadPoolExecutor(max_workers=8) as executor:
+            list(executor.map(upload_file, upload_tasks))
+
+    elapsed = time.monotonic() - upload_started
+    print(f"[R2] Upload Complete count={len(upload_tasks)} elapsed={elapsed:.2f}s")
