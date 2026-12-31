@@ -8,7 +8,7 @@ steps:
       - build
       - --no-cache
       - -t
-      - europe-west1-docker.pkg.dev/wrgg-scraper/cloud-run-source-deploy/wrgg-scraper/wrgg-scraper:$BUILD_ID
+      - europe-west1-docker.pkg.dev/wrgg-scraper/cloud-run-source-deploy/wrgg-scraper:$BUILD_ID
       - .
       - -f
       - Dockerfile
@@ -17,7 +17,7 @@ steps:
   - name: 'gcr.io/cloud-builders/docker'
     args:
       - push
-      - europe-west1-docker.pkg.dev/wrgg-scraper/cloud-run-source-deploy/wrgg-scraper/wrgg-scraper:$BUILD_ID
+      - europe-west1-docker.pkg.dev/wrgg-scraper/cloud-run-source-deploy/wrgg-scraper:$BUILD_ID
 
   # Cloud Run Jobのイメージを更新
   - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk:slim'
@@ -27,9 +27,9 @@ steps:
       - jobs
       - update
       - wrgg-scraper
-      - --image=europe-west1-docker.pkg.dev/wrgg-scraper/cloud-run-source-deploy/wrgg-scraper/wrgg-scraper:$BUILD_ID
+      - --image=europe-west1-docker.pkg.dev/wrgg-scraper/cloud-run-source-deploy/wrgg-scraper:$BUILD_ID
       - --region=europe-west1
       - --quiet
 
 images:
-  - europe-west1-docker.pkg.dev/wrgg-scraper/cloud-run-source-deploy/wrgg-scraper/wrgg-scraper:$BUILD_ID
+  - europe-west1-docker.pkg.dev/wrgg-scraper/cloud-run-source-deploy/wrgg-scraper:$BUILD_ID
