@@ -13,15 +13,20 @@ steps:
       - -f
       - Dockerfile
 
-  # Cloud Runへデプロイ
+  # Artifact RegistryへイメージをPush
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - push
+      - europe-west1-docker.pkg.dev/wrgg-scraper/cloud-run-source-deploy/wrgg-scraper/wrgg-scraper:$COMMIT_SHA
+
+  # Cloud Run Jobのイメージを更新
   - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk:slim'
     entrypoint: gcloud
     args:
       - run
-      - services
+      - jobs
       - update
       - wrgg-scraper
-      - --platform=managed
       - --image=europe-west1-docker.pkg.dev/wrgg-scraper/cloud-run-source-deploy/wrgg-scraper/wrgg-scraper:$COMMIT_SHA
       - --region=europe-west1
       - --quiet

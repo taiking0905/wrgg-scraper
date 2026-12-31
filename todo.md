@@ -1,105 +1,115 @@
 # WR.GG Cloud Run移行 TODO
 
-## 目標
-Google Cloudでスクレイパーを定期実行し、最新データの取得・保存と単体テストまで完了させる。
+## 進捗サマリー
+
+- Cloud Run JobとSecret Managerは設定済み
+- Champion、Patch、AIジョブは手動実行で正常終了済み
+- R2へのアップロードも完了済み
+- Dockerイメージ最適化も完了済み
+- 残る主作業はCI/CD、定期実行、テスト、運用監視
 
 ## 1. 基盤構築
 
-- [x] Cloud Run Jobsの構築
-- [x] Secret Managerの設定
-- [x] Dockerイメージのビルド・登録
+- [x] Cloud Run Job `wrgg-scraper` を作成
+- [x] Secret Managerを設定
+- [x] Dockerイメージをビルド・登録
+- [x] `PYTHONPATH=/app`を設定
 
-Job名：`wrgg-scraper`  
-リージョン：`europe-west1`
+リージョン：`europe-west1`  
+ジョブ名：`wrgg-scraper`
 
-## 2. championの動作確認
+## 2. Dockerイメージ最適化
 
-- [ ] championの正常実行
-- [ ] 最新データの取得確認
-- [ ] R2への保存確認
-- [ ] 既存データとの整合性確認
+- [x] `python:3.12-slim`へ変更
+- [x] Chromium・ChromeDriverをインストール
+- [x] `pip install --no-cache-dir`を使用
+- [x] aptを`--no-install-recommends`でインストール
+- [x] aptリストを削除
+- [x] `.dockerignore`を作成
+- [x] Championモードの動作確認
+- [x] Patchモードの動作確認
+- [x] AIモードの動作確認
+- [x] Cloud Run Jobsでの動作確認
+- [ ] 最終イメージ容量の記録
+- [ ] 最適化前後のイメージ容量比較
 
-**実行コマンド**
-```bash
-gcloud run jobs execute wrgg-scraper \
-  --region=europe-west1 \
-  --args=champion \
-  --wait
+主な除外対象は`.git`、`.venv`、`__pycache__`、ローカルの`.env`、ローカルデータ、ログ、Markdown、Docker開発用ファイルです。
+
+## 3. 手動ジョブ実行
+
+- [x] Championモードを実行
+- [x] Championモードが正常終了
+- [x] ChampionデータをR2へ保存
+- [x] Patchモードを実行
+- [x] Patchモードが正常終了
+- [x] PatchデータをR2へ保存
+- [x] AIモードを実行
+- [x] AIモードが正常終了
+- [x] AIデータをR2へ保存
+- [ ] 既存データとの整合性を継続確認
+
+実行例:
+
+```powershell
+gcloud run jobs execute wrgg-scraper --region=europe-west1 --args=champion --wait
+gcloud run jobs execute wrgg-scraper --region=europe-west1 --args=patch --wait
+gcloud run jobs execute wrgg-scraper --region=europe-west1 --args=ai --wait
 ```
 
-**ログ確認**
-```bash
-gcloud logging read \
-  'resource.type="cloud_run_job" AND resource.labels.job_name="wrgg-scraper"' \
-  --project=wrgg-scraper \
-  --limit=100 \
-  --order=desc \
-  --format="table(timestamp,severity,textPayload)"
+## 4. Cloud Build
+
+- [x] `cloudbuild.yaml`を作成
+- [x] Dockerイメージをビルド
+- [x] Artifact RegistryへPush
+- [x] Cloud Run Jobのイメージ更新へ変更
+- [ ] GitHubリポジトリへCloud Build Triggerを接続
+- [ ] `main`ブランチへのPushでビルドを実行
+- [ ] Trigger実行でジョブイメージが更新されることを確認
+- [ ] CIビルド失敗時の通知方法を設定
+
+ビルドの手動実行:
+
+```powershell
+gcloud builds submit --config=cloudbuild.yaml .
 ```
 
-## 3. patch / aiの動作確認
+## 5. Cloud Scheduler
 
-- [ ] patchの実行・保存確認
-- [ ] aiの実行・保存確認
-
-```bash
-gcloud run jobs execute wrgg-scraper \
-  --region=europe-west1 \
-  --args=patch \
-  --wait
-```
-
-```bash
-gcloud run jobs execute wrgg-scraper \
-  --region=europe-west1 \
-  --args=ai \
-  --wait
-```
-
-## 4. 単体テスト
-
-- [ ] テスト対象の整理
-- [ ] データ取得処理のテスト
-- [ ] データ加工・集計処理のテスト
-- [ ] JSON出力のテスト
-- [ ] R2連携処理のテスト
-- [ ] 異常系のテスト
-
-※テストフレームワークは既存構成を確認して決定する。
-
-## 5. Cloud Buildの自動化
-
-- [ ] cloudbuild.yamlの整理
-- [ ] Dockerイメージのビルド・Push
-- [ ] Cloud Run Jobsのイメージ更新
-- [ ] GitHub Pushによる自動実行確認
-
-**手動ビルドコマンド**
-```bash
-gcloud builds submit \
-  --tag=europe-west1-docker.pkg.dev/wrgg-scraper/cloud-run-source-deploy/wrgg-scraper:latest \
-  .
-```
-
-## 6. Cloud Schedulerの設定
-
-- [ ] Scheduler用の認証・権限設定
-- [ ] championの定期実行
-- [ ] aiの定期実行
-- [ ] Schedulerの動作確認
-
-| 処理 | スケジュール |
-|---|---|
-| champion | 火・木・土 9:00 |
-| ai | 火・木・土 10:00 |
-| patch | パッチ更新時 |
+- [ ] Scheduler用の実行サービスアカウントを設定
+- [ ] Cloud Run Job実行権限を付与
+- [ ] Championジョブのスケジュールを設定
+- [ ] Patchジョブのスケジュールを設定
+- [ ] AIジョブのスケジュールを設定
+- [ ] ジョブを順番に実行する連携方法を決定
+- [ ] 各スケジュールの実行結果を確認
 
 タイムゾーン：`Asia/Tokyo`
 
-## 完了条件
+| モード | 予定 |
+| --- | --- |
+| Champion | 火・木・土 9:00 |
+| AI | Champion完了後または火・木・土 10:00 |
+| Patch | パッチ更新時 |
 
-- Google Cloud上で全処理が正常終了する
-- 最新データがR2に保存される
-- 既存データとの整合性が確認できる
-- 単体テストが成功する
-- Cloud Schedulerによる定期実行が成功する
+Champion・Patch・AIはR2を共有するため、同時実行せず順番に実行する構成を推奨します。
+
+## 6. テスト
+
+- [ ] テスト対象と実行コマンドを整理
+- [ ] チャンピオンデータ取得テスト
+- [ ] パッチデータ取得テスト
+- [ ] 差分データ生成テスト
+- [ ] JSON・CSV出力テスト
+- [ ] R2同期テスト
+- [ ] 異常系とタイムアウトテスト
+
+## 7. 完了条件
+
+- GitHubの`main`へPushするとイメージが更新される
+- Cloud Schedulerからジョブが自動起動される
+- Champion、Patch、AIが重複せず順番に完了する
+- 最新データがR2へ保存される
+- ログからジョブの成否を確認できる
+- 手動実行に依存しない運用になっている
+
+運用コマンドは[CLOUD_RUN.md](CLOUD_RUN.md)を参照してください。

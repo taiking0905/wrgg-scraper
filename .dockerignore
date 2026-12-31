@@ -1,0 +1,26 @@
+# Git and editor files
+.git
+.github
+.vscode
+
+# Python cache and virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local environment and secrets
+.env
+.env.*
+
+# Docker and development files
+compose.yml
+Dockerfile
+Dockerfile.*
+
+# Local data and generated output
+data/
+*.log
+
+# Repository documentation
+*.md
