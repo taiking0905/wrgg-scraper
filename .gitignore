@@ -1,3 +1,5 @@
-/.env
-/__pycache__
-/data
+.vscode/
+.venv/
+.env
+__pycache__/
+data/

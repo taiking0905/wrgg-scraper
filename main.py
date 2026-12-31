@@ -26,30 +26,30 @@ def ai():
 
 
 if __name__ == "__main__":
-    sync_from_r2()
+    if len(sys.argv) < 2:
+        print("usage:")
+        print("python main.py champion")
+        print("python main.py patch")
+        print("python main.py ai")
+        sys.exit(1)
+
+    mode = sys.argv[1]
+
+    if mode not in ("champion", "patch", "ai"):
+        raise ValueError(f"unknown mode: {mode}")
+
+    sync_from_r2(mode)
 
     try:
-
-        if len(sys.argv) < 2:
-            print("usage:")
-            print("python main.py champion")
-            print("python main.py patch")
-            print("python main.py ai")
-            sys.exit(1)
-
-        mode = sys.argv[1]
-
         if mode == "champion":
             champion()
-
         elif mode == "patch":
             patch()
-
         elif mode == "ai":
             ai()
 
-        else:
-            raise ValueError(f"unknown mode: {mode}")
-        
-    finally:
-        sync_to_r2()
+        sync_to_r2(mode)
+
+    except Exception:
+        print(f"[RUN] mode={mode} failed; R2 upload skipped")
+        raise

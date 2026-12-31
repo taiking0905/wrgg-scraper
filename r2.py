@@ -7,6 +7,55 @@ load_dotenv()
 
 BUCKET = os.getenv("R2_BUCKET")
 
+R2_SCOPES = {
+    "champion": {
+        "download": (
+            "data/champions.json",
+            "data/id_map.json",
+            "data/wr_exclusive.json",
+            "data/patch_contents.json",
+            "data/champion_data/",
+            "data/champion_images/",
+        ),
+        "upload": (
+            "champions.json",
+            "all_champion_data.json",
+            "champion_data",
+            "champion_images",
+            "AI",
+        ),
+    },
+    "patch": {
+        "download": (
+            "data/champions.json",
+            "data/id_map.json",
+            "data/wr_exclusive.json",
+            "data/champion_data/",
+            "data/champion_images/",
+            "data/patch_notes.json",
+            "data/patch_contents.json",
+        ),
+        "upload": (
+            "champions.json",
+            "patch_notes.json",
+            "patch_contents.json",
+            "champion_data",
+            "champion_images",
+        ),
+    },
+    "ai": {
+        "download": (
+            "data/champions.json",
+            "data/champion_data/",
+            "data/AI/diff_input.json",
+        ),
+        "upload": (
+            "output_ai.csv",
+            "output_ai.json",
+        ),
+    },
+}
+
 s3 = boto3.client(
     "s3",
     endpoint_url=f"https://{os.getenv('R2_ACCOUNT_ID')}.r2.cloudflarestorage.com",
@@ -16,80 +65,89 @@ s3 = boto3.client(
 )
 
 
-def sync_from_r2():
+def sync_from_r2(mode=None):
     """
-    R2(data/) → DATA_DIR
+    指定モードに必要なR2(data/)データだけをDATA_DIRへダウンロードする。
     """
     print("[R2] Download Start")
 
     os.makedirs(DATA_DIR, exist_ok=True)
 
-    response = s3.list_objects_v2(
-        Bucket=BUCKET,
-        Prefix="data/"
-    )
+    if mode is not None:
+        if mode not in R2_SCOPES:
+            raise ValueError(f"unknown R2 sync mode: {mode}")
+        prefixes = R2_SCOPES[mode]["download"]
+    else:
+        prefixes = ("data/",)
 
-    if "Contents" not in response:
-        print("[R2] data/ が空です")
-        return
+    downloaded_keys = set()
 
-    for obj in response["Contents"]:
-        key = obj["Key"]
+    for prefix in prefixes:
+        response = s3.list_objects_v2(Bucket=BUCKET, Prefix=prefix)
 
-        # data/ 自体はスキップ
-        if key.endswith("/"):
-            continue
+        for obj in response.get("Contents", []):
+            key = obj["Key"]
 
-        # data/champions.json
-        # ↓
-        # champions.json
-        relative_key = key.removeprefix("data/")
+            if key.endswith("/") or key in downloaded_keys:
+                continue
 
-        local_path = os.path.join(
-            DATA_DIR,
-            relative_key
-        )
+            relative_key = key.removeprefix("data/")
+            local_path = os.path.join(DATA_DIR, *relative_key.split("/"))
 
-        os.makedirs(
-            os.path.dirname(local_path),
-            exist_ok=True
-        )
+            os.makedirs(os.path.dirname(local_path), exist_ok=True)
 
-        print(f"[DOWNLOAD] {key}")
+            print(f"[DOWNLOAD] {key}")
+            s3.download_file(BUCKET, key, local_path)
+            downloaded_keys.add(key)
 
-        s3.download_file(
-            BUCKET,
-            key,
-            local_path
-        )
+    if not downloaded_keys:
+        print("[R2] 対象データがありません")
 
     print("[R2] Download Complete")
 
 
-def sync_to_r2():
+def sync_to_r2(mode=None):
     """
-    DATA_DIR → R2(data/)
+    指定モードで更新したDATA_DIRのデータだけをR2(data/)へアップロードする。
     """
     print("[R2] Upload Start")
 
-    for root, dirs, files in os.walk(DATA_DIR):
-        for file in files:
-            local_path = os.path.join(root, file)
+    if mode is not None:
+        if mode not in R2_SCOPES:
+            raise ValueError(f"unknown R2 sync mode: {mode}")
+        targets = R2_SCOPES[mode]["upload"]
+    else:
+        targets = (None,)
 
-            relative_path = os.path.relpath(
-                local_path,
-                DATA_DIR
-            ).replace("\\", "/")
+    uploaded_files = set()
 
-            # R2では data/ 配下に保存
-            key = f"data/{relative_path}"
+    for target in targets:
+        if target is None:
+            local_targets = (DATA_DIR,)
+        else:
+            local_targets = (os.path.join(DATA_DIR, *target.split("/")),)
 
-            print(f"[UPLOAD] {key}")
+        for local_target in local_targets:
+            if os.path.isfile(local_target):
+                relative_path = os.path.relpath(local_target, DATA_DIR).replace("\\", "/")
+                files = ((local_target, relative_path),)
+            elif os.path.isdir(local_target):
+                files = []
+                for root, dirs, names in os.walk(local_target):
+                    for name in names:
+                        local_path = os.path.join(root, name)
+                        relative_path = os.path.relpath(local_path, DATA_DIR).replace("\\", "/")
+                        files.append((local_path, relative_path))
+            else:
+                continue
 
-            s3.upload_file(
-                local_path,
-                BUCKET,
-                key
-            )
+            for local_path, relative_path in files:
+                if relative_path in uploaded_files:
+                    continue
+
+                key = f"data/{relative_path}"
+                print(f"[UPLOAD] {key}")
+                s3.upload_file(local_path, BUCKET, key)
+                uploaded_files.add(relative_path)
 
     print("[R2] Upload Complete")
